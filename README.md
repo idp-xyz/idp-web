@@ -22,7 +22,7 @@ IDP TELOS 的联网组件：一个 MCP 服务器，让 Agent 搜索网页、读�
 
 ```bash
 make test               # gofmt、vet、单元测试（-race）；需要数据库的测试在这里跳过
-make test-integration   # 起一个一次性的 PostgreSQL（随机回环端口、容器名 PG_NAME，用完删掉），跑需要数据库的测试：每日配额、来源编号
+make test-integration   # 起一个一次性的 PostgreSQL（随机回环端口、容器名 PG_NAME，用完删掉），跑需要数据库的测试：每日配额、来源编号、每一列说了人的什么（D35）
 make build              # bin/idp-web
 bash deploy/build.sh    # 镜像（scratch，用户 65532）：宿主上静态编译，再 docker build --network none
 ```
@@ -128,6 +128,8 @@ curl -s localhost:8580/mcp -H 'MCP-Protocol-Version: 2026-07-28' -H 'Content-Typ
 ## 日志与指标
 
 日志是标准输出上的 JSON（slog）；每次工具调用一行 `"msg":"audit"`：工具、结果、耗时、租户、调用者的短哈希（不记成员标识本身）、查询词与地址（明文，它们就是外发的内容）、返回与丢弃的结果数、字节数、是否来自缓存、`rendered`（文字是否来自渲染）、`render`（本次调用渲染的结果，没渲染为空）、`renderMs`、决定与原因。**没有 `ref`、密钥和页面文字**（ADR-0001 D23）。
+
+**成员离开时这里没有要擦的**（ADR-0001 D35）：数据库里没有成员，只有 `租户/sub` 的哈希，最后一次使用之后约 70 分钟内自行删除；进程内存里的限流键（没有数据库时还有编号表）是明文的 `租户/sub`，不落盘，最迟到重启为止；日志按部署的保留期，调用者的短哈希没有密钥，知道租户和 sub 就能对上。
 
 ## 已知差距
 
