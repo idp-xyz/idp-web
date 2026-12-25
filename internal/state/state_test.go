@@ -485,6 +485,29 @@ func TestOpenRefusesASuperuserAnUnmigratedSchemaAndAnUnreachableDatabase(t *test
 	}
 }
 
+// ADR-0001 D36: a migration below the newest one that ran, and that has not run, is refused by name, and nothing is run. There is only one
+// migration yet, so the later one is a row that a newer release would have left.
+func TestMigrateRefusesADatabaseWithoutAnEarlierMigrationAndRunsNothing(t *testing.T) {
+	owner, _ := pgtest.Scratch(t)
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(ctx)
+	if _, err := conn.Exec(ctx, `UPDATE schema_migrations SET version = 2, name = '0002_later.sql'`); err != nil {
+		t.Fatal(err)
+	}
+	applied, err := state.Migrate(ctx, owner)
+	if err == nil || !strings.Contains(err.Error(), "0001_init.sql") || len(applied) != 0 {
+		t.Fatalf("applied %v, %v", applied, err)
+	}
+	var rows string
+	if err := conn.QueryRow(ctx, `SELECT string_agg(version || ' ' || name, ', ') FROM schema_migrations`).Scan(&rows); err != nil || rows != "2 0002_later.sql" {
+		t.Fatalf("the refusal changed the database: %s (%v)", rows, err)
+	}
+}
+
 func TestTheMigrationsApplyOnceAndTheServiceRoleHasOnlyTheTablePrivilegesItNeeds(t *testing.T) {
 	owner, url := pgtest.Scratch(t) // applied once by Scratch
 	applied, err := state.Migrate(context.Background(), owner)
